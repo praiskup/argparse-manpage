@@ -27,6 +27,8 @@ def get_parser_from_module(module, objname, objtype='object', prog=None):
 
     mod = importlib.import_module(module)
     obj = get_module_object(mod, objname, objtype)
+    if prog:
+        obj.prog = prog
 
     # Restore caller's argv
     sys.argv = backup_argv
@@ -51,6 +53,8 @@ def get_parser_from_file(filename, objname, objtype='object', prog=None):
     # Get the ArgumentParser object
     module_loaded = load_file_as_module(filename)
     obj = get_module_object(module_loaded, objname, objtype)
+    if prog:
+        obj.prog = prog
 
     # Restore caller's argv
     sys.argv = backup_argv

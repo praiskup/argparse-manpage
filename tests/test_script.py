@@ -9,6 +9,8 @@ import subprocess
 import tempfile
 import warnings
 
+import pytest
+
 from packaging import version
 
 import setuptools
@@ -89,6 +91,27 @@ manpages = [
 """
 
 DATE = get_reproducible_date().replace("-", "\\-")
+
+
+@pytest.mark.parametrize('source_option', ['--pyfile', '--module'])
+def test_explicit_prog_overrides_parser_name(tmp_path, monkeypatch, capsys, source_option):
+    from argparse_manpage.cli import main
+
+    source = tmp_path / 'prog_override.py'
+    source.write_text('import argparse\nparser = argparse.ArgumentParser(prog="original")\n')
+    monkeypatch.syspath_prepend(str(tmp_path))
+    source_value = str(source) if source_option == '--pyfile' else source.stem
+    monkeypatch.setattr(sys, 'argv', [
+        'argparse-manpage', source_option, source_value,
+        '--object', 'parser', '--prog', 'requested',
+    ])
+    main()
+    output = capsys.readouterr().out
+    assert output.startswith('.TH REQUESTED ')
+    assert '.SH NAME\nrequested\n' in output
+    assert '.SH SYNOPSIS\n.B requested\n' in output
+    assert 'original' not in output
+
 
 class TestsArgparseManpageScript:
     def setup_method(self, _):
