@@ -112,6 +112,31 @@ def test_explicit_prog_overrides_parser_name(tmp_path, monkeypatch, capsys, sour
     assert '.SH SYNOPSIS\n.B requested\n' in output
     assert 'original' not in output
 
+    monkeypatch.setattr(sys, 'argv', [
+        'argparse-manpage', source_option, source_value, '--object', 'parser',
+    ])
+    main()
+    assert capsys.readouterr().out.startswith('.TH ORIGINAL ')
+
+
+@pytest.mark.parametrize('source_type', ['file', 'module'])
+def test_direct_prog_override_preserves_parser(tmp_path, source_type):
+    from argparse_manpage.cli import ap
+    from argparse_manpage.tooling import get_parser_from_file, get_parser_from_module
+
+    source = tmp_path / 'shared_parser.py'
+    source.write_text('from argparse_manpage.cli import ap\n')
+    if source_type == 'file':
+        loader, location = get_parser_from_file, str(source)
+    else:
+        loader, location = get_parser_from_module, 'argparse_manpage.cli'
+    original_name = ap.prog
+    overridden = loader(location, 'ap', prog='requested')
+    assert overridden is not ap
+    assert overridden.prog == 'requested'
+    assert ap.prog == original_name
+    assert loader(location, 'ap') is ap
+
 
 class TestsArgparseManpageScript:
     def setup_method(self, _):

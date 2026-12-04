@@ -3,6 +3,7 @@ A tooling helpers for the argparse-manpage project.
 """
 
 import importlib
+import copy
 import os
 import sys
 
@@ -11,6 +12,13 @@ from .compat import get_module_object, load_file_as_module
 
 def _environ_hack():
     os.environ['BUILD_MANPAGES_RUNNING'] = 'TRUE'
+
+
+def _override_prog(parser, prog):
+    if prog:
+        parser = copy.copy(parser)
+        parser.prog = prog
+    return parser
 
 
 def get_parser_from_module(module, objname, objtype='object', prog=None):
@@ -27,12 +35,10 @@ def get_parser_from_module(module, objname, objtype='object', prog=None):
 
     mod = importlib.import_module(module)
     obj = get_module_object(mod, objname, objtype)
-    if prog:
-        obj.prog = prog
 
     # Restore caller's argv
     sys.argv = backup_argv
-    return obj
+    return _override_prog(obj, prog)
 
 
 def get_parser_from_file(filename, objname, objtype='object', prog=None):
@@ -53,12 +59,10 @@ def get_parser_from_file(filename, objname, objtype='object', prog=None):
     # Get the ArgumentParser object
     module_loaded = load_file_as_module(filename)
     obj = get_module_object(module_loaded, objname, objtype)
-    if prog:
-        obj.prog = prog
 
     # Restore caller's argv
     sys.argv = backup_argv
-    return obj
+    return _override_prog(obj, prog)
 
 
 def get_parser(import_type, import_from, objname, objtype, prog=None):
