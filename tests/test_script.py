@@ -9,13 +9,17 @@ import subprocess
 import tempfile
 import warnings
 
+import pytest
+
 from packaging import version
 
 import setuptools
 
 from test_examples import run_setup_py
 from argparse_testlib import pushd
+from argparse_manpage.cli import ap, main
 from argparse_manpage.compat import get_reproducible_date
+from argparse_manpage.tooling import get_parser_from_file, get_parser_from_module
 
 SIMPLE_FILE_CONTENTS = """\
 import argparse
@@ -89,6 +93,61 @@ manpages = [
 """
 
 DATE = get_reproducible_date().replace("-", "\\-")
+
+
+@pytest.mark.parametrize('source_option', ['--pyfile', '--module'])
+def test_explicit_prog_overrides_parser_name(tmp_path, monkeypatch, capsys, source_option):
+    """Render an override in root and nested usage without changing the source."""
+    source = tmp_path / 'prog_override.py'
+    source.write_text(
+        'import argparse\n'
+        'parser = argparse.ArgumentParser(prog="original")\n'
+        'commands = parser.add_subparsers()\n'
+        'run = commands.add_parser("run", aliases=["r"])\n'
+        'run.add_subparsers().add_parser("task", usage="%(prog)s FILE")\n'
+        'commands.add_parser("external", prog="tool")\n'
+    )
+    monkeypatch.syspath_prepend(str(tmp_path))
+    source_value = str(source) if source_option == '--pyfile' else source.stem
+    monkeypatch.setattr(sys, 'argv', [
+        'argparse-manpage', source_option, source_value,
+        '--object', 'parser', '--prog', 'requested',
+    ])
+    main()
+    output = capsys.readouterr().out
+    assert output.startswith('.TH REQUESTED ')
+    assert '.SH NAME\nrequested\n' in output
+    assert '.SH SYNOPSIS\n.B requested\n' in output
+    assert 'usage: requested run ' in output
+    assert 'usage: requested run task FILE' in output
+    assert 'usage: tool ' in output
+    assert 'original' not in output
+
+    monkeypatch.setattr(sys, 'argv', [
+        'argparse-manpage', source_option, source_value, '--object', 'parser',
+    ])
+    main()
+    default_output = capsys.readouterr().out
+    assert default_output.startswith('.TH ORIGINAL ')
+    assert 'usage: original run task FILE' in default_output
+
+
+@pytest.mark.parametrize('source_type', ['file', 'module'])
+def test_direct_prog_override_preserves_parser(tmp_path, source_type):
+    """Only the parser returned for this override should have the new name."""
+    source = tmp_path / 'shared_parser.py'
+    source.write_text('from argparse_manpage.cli import ap\n')
+    if source_type == 'file':
+        loader, location = get_parser_from_file, str(source)
+    else:
+        loader, location = get_parser_from_module, 'argparse_manpage.cli'
+    original_name = ap.prog
+    overridden = loader(location, 'ap', prog='requested')
+    assert overridden is not ap
+    assert overridden.prog == 'requested'
+    assert ap.prog == original_name
+    assert loader(location, 'ap') is ap
+
 
 class TestsArgparseManpageScript:
     def setup_method(self, _):

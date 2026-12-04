@@ -1,5 +1,6 @@
 from argparse import SUPPRESS, HelpFormatter, _SubParsersAction, _HelpAction
 from collections import OrderedDict
+from copy import copy
 import re
 
 from argparse_manpage.compat import get_reproducible_date
@@ -167,7 +168,9 @@ class Manpage(object):
             return
 
         self.formatter = self.parser._get_formatter()
-        self.mf = _ManpageFormatter(self.prog, self.formatter, format=self.format)
+        self.mf = _ManpageFormatter(
+            self.prog, self.formatter, format=self.format,
+            original_prog=getattr(parser, 'manpage_original_prog', None))
         self.synopsis = self.parser.format_usage().split(':', 1)[-1].split()
 
         self.date = self._data.get("date")
@@ -362,9 +365,10 @@ def quoted(text):
 
 
 class _ManpageFormatter(HelpFormatter):
-    def __init__(self, prog, old_formatter, format):
+    def __init__(self, prog, old_formatter, format, original_prog=None):
         super(_ManpageFormatter, self).__init__(prog)
         self._prog = prog
+        self._original_prog = original_prog
         self.of = old_formatter
         assert format in ("pretty", "single-commands-section")
         self.format = format
@@ -428,6 +432,11 @@ class _ManpageFormatter(HelpFormatter):
                     lines.append(help)
                     lines.append("")
 
+            # argparse stores the full invocation when it creates each subparser.
+            # Change the inherited prefix on a copy, keeping shared parsers intact.
+            if self._original_prog and parser.prog.startswith(self._original_prog + " "):
+                parser = copy(parser)
+                parser.prog = self._prog + parser.prog[len(self._original_prog):]
             parser.color = False
             lines.append(self.format_text(parser.format_usage()))
 
