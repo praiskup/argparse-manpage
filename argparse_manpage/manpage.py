@@ -170,7 +170,7 @@ class Manpage(object):
         self.formatter = self.parser._get_formatter()
         self.mf = _ManpageFormatter(
             self.prog, self.formatter, format=self.format,
-            original_prog=getattr(parser, '_manpage_original_prog', None))
+            original_prog=getattr(parser, 'manpage_original_prog', None))
         self.synopsis = self.parser.format_usage().split(':', 1)[-1].split()
 
         self.date = self._data.get("date")

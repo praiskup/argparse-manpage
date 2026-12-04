@@ -17,7 +17,7 @@ def _environ_hack():
 def _override_prog(parser, prog):
     if prog:
         parser = copy.copy(parser)
-        parser._manpage_original_prog = parser.prog
+        parser.manpage_original_prog = parser.prog
         parser.prog = prog
     return parser
 
