@@ -1,7 +1,10 @@
-import unittest
-import os.path
-import sys
 import argparse
+import os.path
+import subprocess
+import sys
+import tarfile
+import tempfile
+import unittest
 
 sys.path = [os.path.join(os.path.dirname(os.path.realpath(__file__)),'..')]+sys.path
 
@@ -63,6 +66,35 @@ class Tests(unittest.TestCase):
         subparser.add_argument("--actually", help="something")
         man = Manpage(parser)
         self.assertNotIn('\x1b', str(man))
+
+
+    def test_sdist_includes_tox_ini(self):
+        """
+        Verify that the source distribution includes tox.ini for downstream
+        testing.
+        """
+        root_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        with tempfile.TemporaryDirectory() as tmpdir:
+            subprocess.check_call(
+                [
+                    sys.executable,
+                    "setup.py",
+                    "egg_info",
+                    "--egg-base",
+                    tmpdir,
+                    "sdist",
+                    "--dist-dir",
+                    tmpdir,
+                ],
+                cwd=root_dir,
+            )
+            sdists = [
+                name for name in os.listdir(tmpdir) if name.endswith(".tar.gz")
+            ]
+            self.assertEqual(len(sdists), 1)
+            with tarfile.open(os.path.join(tmpdir, sdists[0]), "r:gz") as tar:
+                members = [os.path.basename(name) for name in tar.getnames()]
+            self.assertIn("tox.ini", members)
 
 
 if __name__ == "__main__":
